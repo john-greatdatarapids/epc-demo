@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EPC data tool demo: Grade 3 reading</title>
+<style>
+:root {
+  --color-fg: #1f1e1d; --color-fg-muted: #6b6965; --color-bg: #faf9f5; --color-panel: #ffffff;
+  --color-border-line: #e6e3da; --color-ok: #2e7d4f; --color-warn: #b7791f; --color-bad: #b4442f;
+  --font-anthropic-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Helvetica, Arial, sans-serif;
+  --font-anthropic-serif: Georgia, "Times New Roman", serif;
+  --cds-font-size-caption: 12.5px; --cds-font-size-body: 15px; --cds-font-size-heading: 18px; --cds-font-size-title: 30px;
+  --cds-font-weight-medium: 600;
+  --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 16px; --cds-gap-lg: 24px; --cds-gap-xl: 32px;
+  --cds-pad-xs: 4px; --cds-pad-sm: 8px; --cds-pad-md: 12px; --cds-pad-lg: 20px; --cds-pad-xl: 28px;
+  --cds-radius: 10px;
+  --cds-chart-muted: #a19d94; --cds-chart-grid: #ebe8e0; --cds-chart-axis: #b9b5ab; --cds-chart-reference: #8a867d;
+  --cds-text-secondary: #6b6965; --cds-surface-popover: #ffffff; --cds-border: #e6e3da;
+  --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.10);
+  --series-1: #2f6fdb;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-fg: #ecebe6; --color-fg-muted: #a8a59d; --color-bg: #1c1b1a; --color-panel: #262523;
+    --color-border-line: #3a3936; --color-ok: #6fcf97; --color-warn: #e0b25c; --color-bad: #f08a72;
+    --cds-chart-muted: #8a867d; --cds-chart-grid: #34332f; --cds-chart-axis: #5b5953; --cds-chart-reference: #a8a59d;
+    --cds-text-secondary: #a8a59d; --cds-surface-popover: #2c2b29; --cds-border: #3a3936;
+    --cds-shadow-popover: 0 4px 16px rgba(0,0,0,.5); --series-1: #7aa7ff;
+  }
+}
+html { background: var(--color-bg); }
+body { margin: 0; background: var(--color-bg); color: var(--color-fg); font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-body); }
+.page { max-width: 1040px; margin: 0 auto; padding: 32px 20px 48px; }
+.dash-select { font: inherit; font-size: var(--cds-font-size-body); color: var(--color-fg); background-color: var(--color-panel);
+  border: 1px solid var(--color-border-line); border-radius: 8px; padding: 6px 10px; }
+.dash-skeleton { color: transparent !important; background: var(--cds-chart-grid); border-radius: 6px; }
+.epc-foot { margin-top: var(--cds-gap-lg); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.epc-foot a { color: inherit; }
+</style>
+<style>
+.epc { display: flex; flex-direction: column; gap: var(--cds-gap-lg); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.epc-kicker { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.epc-title { margin: var(--cds-gap-xs) 0 var(--cds-gap-sm); font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); }
+.epc-take { margin: 0 0 var(--cds-gap-sm); font-size: var(--cds-font-size-heading); max-width: 60rem; line-height: 1.35; }
+.epc-take [data-draw] { font-variant-numeric: tabular-nums; }
+.epc-sample { margin: 0; padding: var(--cds-pad-sm) var(--cds-pad-md); border-left: 3px solid var(--color-warn); background: var(--color-panel); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); max-width: 60rem; }
+.epc-controls { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); }
+.epc-field { display: flex; flex-direction: column; gap: var(--cds-gap-xs); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); min-width: 12rem; }
+.epc-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--cds-gap-md); }
+.epc-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.epc-card-label { margin: 0; font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); }
+.epc-big { margin: var(--cds-gap-xs) 0; font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; min-height: 1.2em; }
+.epc-sub { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.epc-good { color: var(--color-ok); }
+.epc-badv { color: var(--color-bad); }
+.epc-h { margin: 0 0 var(--cds-gap-xs); font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); }
+.epc-note { margin: 0 0 var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); max-width: 52rem; }
+.epc-chart { position: relative; width: 100%; min-height: 280px; }
+.epc-chart svg { display: block; overflow: visible; }
+.epc-axis text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.epc-lbl { fill: var(--color-fg); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.epc-lbl-muted { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.epc-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-md); margin: 0 0 var(--cds-gap-sm); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.epc-key { display: inline-flex; align-items: center; gap: var(--cds-gap-xs); }
+.epc-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.epc-dot-c { background: var(--cds-chart-series-1, currentColor); }
+.epc-dot-s { border: 2px solid var(--cds-chart-muted); box-sizing: border-box; }
+.epc-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); color: var(--color-fg); white-space: nowrap; opacity: 0; z-index: 2; }
+.epc-tip-muted { color: var(--cds-text-secondary); }
+.epc-msg { margin: 0; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.epc-about { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); max-width: 52rem; }
+.epc-about summary { cursor: pointer; color: var(--color-fg); font-size: var(--cds-font-size-body); }
+.epc-about p, .epc-about li { line-height: 1.5; }
+</style>
+<script src="d3.v7.min.js"></script>
+<script src="data.js"></script>
+<script>
+// A small stand-in for the Claude dashboard runtime, so the same page code runs anywhere.
+(function () {
+  const sources = window.EPC_DATA || {};
+  const calcs = {};
+  const draws = [];
+  const defaults = { community: 'Austin', group: 'All students' };
+  let params = Object.assign({}, defaults);
+  try { const q = new URLSearchParams(location.search); if (q.get('district')) params.community = q.get('district'); if (q.get('group')) params.group = q.get('group'); } catch (e) {}
+  function data(id) {
+    if (id in sources) { const d = sources[id]; return { status: 'ok', data: d, columns: d.length ? Object.keys(d[0]) : [] }; }
+    if (id in calcs) {
+      const c = calcs[id];
+      const inputs = c.inputs.map((i) => data(i));
+      if (inputs.some((i) => i.status !== 'ok')) return { status: 'loading', data: null };
+      return { status: 'ok', data: c.fn(...inputs.map((i) => i.data)) };
+    }
+    return { status: 'missing', data: [] };
+  }
+  function runDraw(d) {
+    document.querySelectorAll(`[data-draw="${d.name}"]`).forEach((el) => {
+      try {
+        if (typeof d.def === 'function') { d.def(el); return; }
+        let made = d.made.get(el);
+        if (made === undefined) { el.replaceChildren(); made = d.def.mount ? d.def.mount(el) : null; d.made.set(el, made); }
+        if (d.def.update) d.def.update(el, made);
+      } catch (e) { console.error('draw', d.name, e); }
+    });
+  }
+  function renderAll() { draws.forEach(runDraw); }
+  window.dash = {
+    colors: ['var(--series-1)', '#d9822b', '#2e9e6b', '#9b59b6', '#c0392b', '#16a085', '#7f8c8d', '#f1c40f'],
+    data,
+    params: () => Object.assign({}, params),
+    setParams(o) {
+      Object.keys(o).forEach((k) => { if (o[k] === null) params[k] = defaults[k]; else params[k] = o[k]; });
+      try { const q = new URLSearchParams(); q.set('district', params.community); q.set('group', params.group); history.replaceState(null, '', '?' + q.toString() + location.hash); } catch (e) {}
+      renderAll();
+    },
+    resetParams() { params = Object.assign({}, defaults); renderAll(); },
+    calc(id, def) { calcs[id] = def; },
+    loader() {},
+    onData(fn) { fn(); },
+    draw(name, def) { if (def === undefined) { draws.filter((d) => d.name === name).forEach(runDraw); return; } draws.push({ name, def, made: new Map() }); },
+    refresh() {}, setLink() {}
+  };
+  document.addEventListener('DOMContentLoaded', () => {
+    renderAll();
+    let w = window.innerWidth;
+    window.addEventListener('resize', () => { if (window.innerWidth !== w) { w = window.innerWidth; renderAll(); } });
+  });
+})();
+</script>
+</head>
+<body>
+<main class="page">
+
+
+<div class="epc">
+  <header id="intro">
+    <p class="epc-kicker">EPC cradle-to-career data tool · Prototype concept</p>
+    <h1 class="epc-title">Grade 3 reading proficiency</h1>
+    <p class="epc-take" data-read lang="en">In <span data-draw="t-year">—</span>, <span data-draw="t-pct" data-source="sel" data-field="pct" data-row="0">—</span> of Grade 3 students in <span data-draw="t-comm">—</span> (<span data-draw="t-group">—</span>) met the reading standard, <span data-draw="t-gap" data-source="sel" data-field="gap_abs" data-row="0">—</span> points <span data-draw="t-dir">—</span> the Minnesota rate.</p>
+    <p class="epc-sample">Prototype concept built on public data: Minnesota Department of Education (MDE) Data Center, Grade 3 reading results on the MCA and alternate tests, 2013–2026. Districts are shown to illustrate the tool, not to rank them.</p>
+  </header>
+
+  <div class="epc-controls" id="filters">
+    <label class="epc-field"><span>District</span>
+      <select class="dash-select" data-draw="comm-select" aria-label="District" data-source="prof"></select>
+    </label>
+    <label class="epc-field"><span>Student group</span>
+      <select class="dash-select" id="group-select" aria-label="Student group">
+        <option value="All students">All students</option>
+        <option value="American Indian">American Indian</option>
+        <option value="Asian">Asian</option>
+        <option value="Black">Black</option>
+        <option value="Hispanic">Hispanic</option>
+        <option value="White">White</option>
+        <option value="Two or more races">Two or more races</option>
+        <option value="Free/reduced-price meals">Free/reduced-price meals</option>
+        <option value="English learners">English learners</option>
+        <option value="Special education">Special education</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="epc-cards" id="headline">
+    <section class="epc-card" id="card-community" data-embeddable>
+      <h2 class="epc-card-label"><span data-draw="c-comm">—</span>, <span data-draw="c-year">—</span></h2>
+      <p class="epc-big dash-skeleton" data-draw="c-pct" data-source="sel" data-field="pct" data-row="0">—</p>
+      <p class="epc-sub"><span data-draw="c-change" data-source="sel" data-field="change" data-row="0">—</span> points from <span data-draw="c-prior">—</span></p>
+    </section>
+    <section class="epc-card" id="card-state" data-embeddable>
+      <h2 class="epc-card-label">Minnesota, <span data-draw="c-year">—</span></h2>
+      <p class="epc-big dash-skeleton" data-draw="c-state" data-source="sel" data-field="state_pct" data-row="0">—</p>
+      <p class="epc-sub">Statewide rate for the same student group</p>
+    </section>
+    <section class="epc-card" id="card-gap" data-embeddable>
+      <h2 class="epc-card-label">Gap to the state rate</h2>
+      <p class="epc-big dash-skeleton" data-draw="c-gap" data-source="sel" data-field="gap" data-row="0">—</p>
+      <p class="epc-sub">Percentage points above or below Minnesota</p>
+    </section>
+  </div>
+
+  <section class="epc-card" id="trend-card" data-embeddable>
+    <h2 class="epc-h">Proficiency over time: <span data-draw="h-comm">—</span> and Minnesota</h2>
+    <p class="epc-note">Share of tested students who met or exceeded the Grade 3 reading standard. There was no test in 2020, and participation was low in 2021. From 2019, results include students who took alternate tests (MTAS). Student-group results begin in 2019; earlier files report all students only.</p>
+    <div class="epc-chart" data-draw="trend" data-source="prof" id="trend-chart"></div>
+  </section>
+
+  <section class="epc-card" id="groups-card" data-embeddable>
+    <h2 class="epc-h">Student groups in <span data-draw="c-year">—</span>: <span data-draw="h-comm">—</span> compared with Minnesota</h2>
+    <p class="epc-note">MDE suppresses results for any group with fewer than 10 tested students to protect privacy. The tool shows those groups as suppressed rather than leaving them out. Race groups use Minnesota's state definitions from 2022.</p>
+    <div class="epc-legend">
+      <span class="epc-key"><span class="epc-dot epc-dot-c" data-draw="key-dot"></span><span data-draw="h-comm">—</span></span>
+      <span class="epc-key"><span class="epc-dot epc-dot-s"></span>Minnesota</span>
+    </div>
+    <div class="epc-chart" data-draw="groups" data-source="prof" id="groups-chart"></div>
+  </section>
+
+  <section class="epc-card" id="context-card" data-embeddable>
+    <h2 class="epc-h">Every Minnesota district, alongside economic need, <span data-draw="c-year">—</span></h2>
+    <p class="epc-note">Each dot is a district (all students; districts with at least 20 students tested). The horizontal axis is the share of tested students eligible for free or reduced-price meals. Comparing raw results can mislead, so the tool shows each district next to others with similar need. A later stage could match each community with its closest peers on several measures.</p>
+    <div class="epc-chart" data-draw="context" data-source="ctx prof" id="context-chart"></div>
+  </section>
+
+  <details class="epc-about" id="about">
+    <summary>About this demo</summary>
+    <p>This page is a concept for the EPC proposal. It shows how one indicator could be explored across EPC communities, using public data.</p>
+    <ul>
+      <li><strong>Indicator:</strong> percent of tested Grade 3 students at Meets or Exceeds on the state reading test, computed as (Meets + Exceeds) ÷ total tested. For 2026, MDE's published percent is used because the file has no level counts.</li>
+      <li><strong>Source:</strong> MDE Data Center public assessment files, one per year, combined with a documented script.</li>
+      <li><strong>Changes over time:</strong> 2013–2018 cover the MCA only. From 2019 the files combine the MCA with alternate tests (about 1% of Grade 3 testers statewide), which moves the statewide rate by less than a point. There was no test in 2020, and 2021 had low participation.</li>
+      <li><strong>Student groups:</strong> available from 2019. Race groups follow the 2019 and 2021 definitions, then Minnesota's state definitions from 2022.</li>
+      <li><strong>Suppression:</strong> MDE hides results for any group with fewer than 10 tested students.</li>
+      <li><strong>Economic need:</strong> share of tested students eligible for free or reduced-price meals. Since Minnesota began free school meals for all students in 2023, fewer families may apply, so this share may understate need. A working version would add census estimates for each community's footprint.</li>
+      <li><strong>Districts:</strong> six districts chosen to illustrate EPC's mix of communities. Neighborhood-based members would be shown by combining the schools in their footprint.</li>
+    </ul>
+  </details>
+  <p class="epc-foot">Data: Minnesota Department of Education, MDE Data Center public assessment files (Grade 3 reading, 2013–2026). Download the prepared data: <a href="data/mn_grade3_reading.csv">district and state results (CSV)</a>, <a href="data/mn_district_context.csv">all-district comparison (CSV)</a>. Built as a prototype concept for the EPC cradle-to-career data tool proposal.</p>
+</div>
+
+
+</main>
+<script>
+(function () {
+  const STATE = 'Minnesota';
+  const GROUPS = ['All students', 'American Indian', 'Asian', 'Black', 'Hispanic', 'White', 'Two or more races', 'Free/reduced-price meals', 'English learners', 'Special education'];
+  const NOTES = [{ year: 2019, text: 'Alternate tests added' }, { year: 2021, text: 'Low participation' }];
+  const num = (v) => (v === null || v === undefined || v === '') ? null : +v;
+  const P = () => { const p = dash.params(); return { c: p.community || 'Austin', g: p.group || 'All students' }; };
+  const pctFmt = (v) => v == null ? 'Suppressed' : v.toFixed(1) + '%';
+  const signed = (v) => v == null ? '—' : (v > 0 ? '+' : '') + v.toFixed(1);
+
+  dash.calc('sel', {
+    inputs: ['prof'],
+    title: 'Selected community summary',
+    description: 'Latest-year result for the chosen community and student group, the state rate, the gap and the change from the prior tested year.',
+    fn: (prof) => {
+      const p = dash.params();
+      const community = p.community || 'Austin', group = p.group || 'All students';
+      const val = (v) => (v === null || v === undefined || v === '') ? null : +v;
+      const rows = prof.filter((r) => r.group === group);
+      const years = [...new Set(rows.map((r) => +r.year))].sort((a, b) => a - b);
+      const year = years.at(-1), prior = years.at(-2);
+      const get = (geo, yr) => { const r = rows.find((x) => x.geography === geo && +x.year === yr); return r ? val(r.proficient_pct) : null; };
+      const pct = get(community, year), prev = get(community, prior), state = get('Minnesota', year);
+      const gap = (pct != null && state != null) ? Math.round((pct - state) * 10) / 10 : null;
+      const change = (pct != null && prev != null) ? Math.round((pct - prev) * 10) / 10 : null;
+      return [{ community, group, year, prior_year: prior, pct, state_pct: state, gap, gap_abs: gap == null ? null : Math.abs(gap), change }];
+    }
+  });
+
+  const sel = () => { const s = dash.data('sel'); return s.status === 'ok' && s.data && s.data.length ? s.data[0] : null; };
+  function text(name, f) {
+    dash.draw(name, (el) => {
+      const s = dash.data('sel');
+      if (s.status !== 'loading') el.classList.remove('dash-skeleton');
+      const r = sel();
+      el.textContent = r ? f(r) : '—';
+    });
+  }
+  text('t-year', (r) => String(r.year));
+  text('t-pct', (r) => pctFmt(r.pct));
+  text('t-group', (r) => r.group.toLowerCase());
+  text('t-gap', (r) => r.gap_abs == null ? '—' : r.gap_abs.toFixed(1));
+  text('t-dir', (r) => r.gap == null ? 'compared with' : r.gap < 0 ? 'below' : r.gap > 0 ? 'above' : 'level with');
+  text('c-year', (r) => String(r.year));
+  text('c-prior', (r) => String(r.prior_year));
+  text('c-pct', (r) => pctFmt(r.pct));
+  text('c-state', (r) => pctFmt(r.state_pct));
+  text('c-gap', (r) => r.gap == null ? '—' : signed(r.gap) + ' pts');
+  dash.draw('c-change', (el) => {
+    const r = sel();
+    el.textContent = r ? signed(r.change) : '—';
+    el.classList.toggle('epc-good', !!r && r.change > 0);
+    el.classList.toggle('epc-badv', !!r && r.change < 0);
+  });
+  dash.draw('t-comm', (el) => { el.textContent = P().c; });
+  dash.draw('c-comm', (el) => { el.textContent = P().c; });
+  dash.draw('h-comm', (el) => { el.textContent = P().c; });
+  dash.draw('key-dot', (el) => { el.style.background = dash.colors[0]; });
+
+  dash.draw('comm-select', (s) => {
+    const d = dash.data('prof');
+    const names = [...new Set((d.status === 'ok' ? d.data : []).filter((r) => r.geography !== STATE).map((r) => r.geography))].sort();
+    s.replaceChildren(...names.map((n) => new Option(n, n)));
+    s.value = P().c;
+    s.onchange = () => dash.setParams({ community: s.value });
+  });
+  document.querySelectorAll('#group-select').forEach((s) => {
+    s.value = P().g;
+    s.addEventListener('change', () => dash.setParams({ group: s.value }));
+  });
+
+  function message(el, d) {
+    el.querySelectorAll('.epc-msg').forEach((n) => n.remove());
+    if (d.status === 'error') {
+      const m = document.createElement('p');
+      m.className = 'epc-msg';
+      m.textContent = 'This chart could not load.';
+      el.append(m);
+    }
+  }
+  function showTip(el, tip, x, y, lines) {
+    tip.replaceChildren(...lines.map(([t, muted]) => { const div = document.createElement('div'); div.textContent = t; if (muted) div.className = 'epc-tip-muted'; return div; }));
+    tip.style.opacity = 1;
+    const w = tip.offsetWidth, W = el.clientWidth;
+    tip.style.left = Math.max(0, Math.min(W - w, x + 12)) + 'px';
+    tip.style.top = Math.max(0, y - 40) + 'px';
+  }
+  function chartMount(el) {
+    const svg = d3.select(el).append('svg');
+    const tip = document.createElement('div');
+    tip.className = 'epc-tip';
+    el.append(tip);
+    return { svg, tip };
+  }
+
+  // Trend over time
+  dash.draw('trend', {
+    mount: chartMount,
+    update(el, { svg, tip }) {
+      const d = dash.data('prof');
+      svg.selectAll('*').remove();
+      message(el, d);
+      if (d.status !== 'ok') return;
+      const { c, g } = P();
+      const rows = d.data.filter((r) => r.group === g && (r.geography === c || r.geography === STATE));
+      const yrs = d.data.map((r) => +r.year);
+      const y0 = d3.min(yrs), y1 = d3.max(yrs);
+      const span = d3.range(y0, y1 + 1);
+      const series = [c, STATE].map((geo, i) => ({
+        geo, i,
+        pts: span.map((yr) => { const r = rows.find((x) => x.geography === geo && +x.year === yr); return { year: yr, v: r ? num(r.proficient_pct) : null, n: r ? +r.tested : null, has: !!r }; })
+      }));
+      const W = Math.max(280, el.clientWidth), H = 280;
+      const m = { t: 16, r: W < 480 ? 78 : 96, b: 28, l: 44 };
+      svg.attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+        .attr('role', 'img').attr('aria-label', `Line chart of Grade 3 reading proficiency, ${g}, for ${c} and Minnesota, ${y0} to ${y1}.`);
+      const vals = series.flatMap((s) => s.pts.map((p) => p.v)).filter((v) => v != null);
+      const x = d3.scaleLinear([y0, y1], [m.l, W - m.r]);
+      const y = d3.scaleLinear([0, Math.min(100, (d3.max(vals) || 60) + 10)], [H - m.b, m.t]).nice();
+      svg.append('g').selectAll('line').data(y.ticks(5)).join('line')
+        .attr('x1', m.l).attr('x2', W - m.r).attr('y1', (v) => y(v)).attr('y2', (v) => y(v))
+        .style('stroke', 'var(--cds-chart-grid)');
+      svg.append('g').attr('class', 'epc-axis').attr('transform', `translate(${m.l},0)`)
+        .call(d3.axisLeft(y).ticks(5).tickSize(0).tickPadding(8).tickFormat((v) => v + '%'))
+        .call((a) => a.select('.domain').remove());
+      const step = W < 520 ? 4 : 2;
+      svg.append('g').attr('class', 'epc-axis').attr('transform', `translate(0,${H - m.b})`)
+        .call(d3.axisBottom(x).tickValues(d3.range(y0, y1 + 1, step)).tickFormat(d3.format('d')).tickSize(0).tickPadding(8))
+        .call((a) => a.select('.domain').style('stroke', 'var(--cds-chart-axis)'));
+      const missing = span.filter((yr) => !d.data.some((r) => +r.year === yr));
+      missing.forEach((yr) => {
+        svg.append('rect').attr('x', x(yr - 0.5)).attr('width', x(yr + 0.5) - x(yr - 0.5)).attr('y', m.t).attr('height', H - m.b - m.t)
+          .style('fill', 'var(--cds-chart-grid)').style('opacity', 0.5);
+        svg.append('text').attr('class', 'epc-lbl-muted').attr('x', x(yr)).attr('y', m.t + 12).attr('text-anchor', 'middle').text('No test');
+      });
+      NOTES.filter((n) => n.year >= y0 && n.year <= y1 && !missing.includes(n.year)).forEach((n, k) => {
+        svg.append('line').attr('x1', x(n.year)).attr('x2', x(n.year)).attr('y1', m.t + 18).attr('y2', H - m.b)
+          .style('stroke', 'var(--cds-chart-axis)').style('stroke-dasharray', '2 3');
+        const before = n.year < 2020;
+        if (W >= 420) svg.append('text').attr('class', 'epc-lbl-muted').attr('x', x(n.year) + (before ? -4 : 4)).attr('y', m.t + 30)
+          .attr('text-anchor', before ? 'end' : 'start').text(n.text);
+      });
+      const color = (s) => s.i === 0 ? dash.colors[0] : 'var(--cds-chart-muted)';
+      const line = d3.line().defined((p) => p.v != null).x((p) => x(p.year)).y((p) => y(p.v));
+      series.forEach((s) => {
+        svg.append('path').datum(s.pts).attr('d', line).style('fill', 'none').style('stroke', color(s))
+          .style('stroke-width', s.i === 0 ? 2.5 : 2).style('stroke-dasharray', s.i === 0 ? null : '5 4');
+        svg.append('g').selectAll('circle').data(s.pts.filter((p) => p.v != null)).join('circle')
+          .attr('cx', (p) => x(p.year)).attr('cy', (p) => y(p.v)).attr('r', s.i === 0 ? 3 : 2.5).style('fill', color(s));
+      });
+      const ends = series.map((s) => { const last = s.pts.filter((p) => p.v != null).at(-1); return last ? { s, p: last, y: y(last.v) } : null; }).filter(Boolean);
+      if (ends.length === 2 && Math.abs(ends[0].y - ends[1].y) < 30) {
+        const mid = (ends[0].y + ends[1].y) / 2, up = ends[0].y <= ends[1].y ? 0 : 1;
+        ends[up].y = mid - 15; ends[1 - up].y = mid + 15;
+      }
+      ends.forEach((e) => {
+        const t = svg.append('text').attr('class', 'epc-lbl').attr('x', x(e.p.year) + 8).attr('y', e.y - 2);
+        t.append('tspan').text(e.s.geo).style('font-weight', e.s.i === 0 ? 600 : 400);
+        t.append('tspan').attr('x', x(e.p.year) + 8).attr('dy', 14).attr('class', 'epc-lbl-muted').text(pctFmt(e.p.v));
+      });
+      const guide = svg.append('line').attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-axis)').style('opacity', 0);
+      svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b)
+        .style('fill', 'transparent')
+        .on('pointermove', (ev) => {
+          const [mx, my] = d3.pointer(ev, el);
+          const yr = Math.round(x.invert(d3.pointer(ev)[0]));
+          if (yr < y0 || yr > y1) return;
+          guide.attr('x1', x(yr)).attr('x2', x(yr)).style('opacity', 1);
+          const lines = [[String(yr), false]];
+          series.forEach((s) => { const p = s.pts.find((q) => q.year === yr); lines.push([`${s.geo}: ${p && p.has ? pctFmt(p.v) : 'No test'}`, s.i !== 0]); });
+          showTip(el, tip, mx, my, lines);
+        })
+        .on('pointerleave', () => { tip.style.opacity = 0; guide.style('opacity', 0); });
+    }
+  });
+
+  // Student groups, latest year
+  dash.draw('groups', {
+    mount: chartMount,
+    update(el, { svg, tip }) {
+      const d = dash.data('prof');
+      svg.selectAll('*').remove();
+      message(el, d);
+      if (d.status !== 'ok') return;
+      const { c, g } = P();
+      const year = d3.max(d.data, (r) => +r.year);
+      const latest = d.data.filter((r) => +r.year === year);
+      const items = GROUPS.map((grp) => {
+        const rc = latest.find((r) => r.geography === c && r.group === grp);
+        const rs = latest.find((r) => r.geography === STATE && r.group === grp);
+        return { grp, cv: rc ? num(rc.proficient_pct) : null, n: rc ? +rc.tested : null, sv: rs ? num(rs.proficient_pct) : null };
+      });
+      const W = Math.max(280, el.clientWidth), rowH = 30;
+      const m = { t: 8, r: 20, b: 28, l: Math.min(190, Math.max(120, W * 0.36)) };
+      const H = m.t + items.length * rowH + m.b;
+      svg.attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+        .attr('role', 'img').attr('aria-label', `Dot chart of Grade 3 reading proficiency by student group in ${year}, ${c} compared with Minnesota.`);
+      const x = d3.scaleLinear([0, 100], [m.l, W - m.r]);
+      const yp = (i) => m.t + i * rowH + rowH / 2;
+      svg.append('g').selectAll('line').data([0, 25, 50, 75, 100]).join('line')
+        .attr('x1', (v) => x(v)).attr('x2', (v) => x(v)).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-grid)');
+      svg.append('g').attr('class', 'epc-axis').attr('transform', `translate(0,${H - m.b})`)
+        .call(d3.axisBottom(x).tickValues([0, 25, 50, 75, 100]).tickFormat((v) => v + '%').tickSize(0).tickPadding(8))
+        .call((a) => a.select('.domain').remove());
+      items.forEach((it, i) => {
+        const yy = yp(i);
+        const row = svg.append('g');
+        if (it.grp === g) row.append('rect').attr('x', 0).attr('y', yy - rowH / 2).attr('width', W).attr('height', rowH).style('fill', 'var(--cds-chart-grid)').style('opacity', 0.45);
+        row.append('text').attr('class', 'epc-lbl').attr('x', m.l - 10).attr('y', yy + 4).attr('text-anchor', 'end')
+          .style('font-weight', it.grp === g ? 600 : 400).text(it.grp);
+        if (it.cv != null && it.sv != null) row.append('line').attr('x1', x(it.cv)).attr('x2', x(it.sv)).attr('y1', yy).attr('y2', yy).style('stroke', 'var(--cds-chart-axis)').style('stroke-width', 2);
+        if (it.sv != null) row.append('circle').attr('cx', x(it.sv)).attr('cy', yy).attr('r', 5).style('fill', 'var(--color-panel)').style('stroke', 'var(--cds-chart-muted)').style('stroke-width', 2);
+        if (it.cv != null) {
+          row.append('circle').attr('cx', x(it.cv)).attr('cy', yy).attr('r', 6).style('fill', dash.colors[0]);
+          const right = it.sv == null || it.cv >= it.sv;
+          row.append('text').attr('class', 'epc-lbl').attr('x', x(it.cv) + (right ? 10 : -10)).attr('y', yy + 4)
+            .attr('text-anchor', right ? 'start' : 'end').text(Math.round(it.cv) + '%');
+        } else {
+          row.append('text').attr('class', 'epc-lbl-muted').attr('x', x(0) + 4).attr('y', yy + 4).text(W < 420 ? 'Suppressed' : 'Suppressed (fewer than 10 tested)');
+        }
+        row.append('rect').attr('x', 0).attr('y', yy - rowH / 2).attr('width', W).attr('height', rowH).style('fill', 'transparent')
+          .on('pointermove', (ev) => {
+            const [mx, my] = d3.pointer(ev, el);
+            showTip(el, tip, mx, my, [
+              [it.grp, false],
+              [`${c}: ${it.cv == null ? 'Suppressed' : pctFmt(it.cv)}${it.n != null ? ` (${it.n} tested)` : ''}`, false],
+              [`Minnesota: ${pctFmt(it.sv)}`, true]
+            ]);
+          })
+          .on('pointerleave', () => { tip.style.opacity = 0; });
+      });
+    }
+  });
+
+  // Context: every district, result vs economic need
+  dash.draw('context', {
+    mount: chartMount,
+    update(el, { svg, tip }) {
+      const d = dash.data('ctx'), pr = dash.data('prof');
+      svg.selectAll('*').remove();
+      message(el, d);
+      if (d.status !== 'ok') return;
+      const { c } = P();
+      const pts = d.data.map((r) => ({ name: r.district, hl: r.highlight === 'Yes', tested: +r.tested, x: num(r.frp_share_pct), y: num(r.proficient_pct) }))
+        .filter((p) => p.x != null && p.y != null && p.tested >= 20);
+      const year = d.data.length ? d.data[0].year : '';
+      const stRow = pr.status === 'ok' ? pr.data.find((r) => r.geography === STATE && r.group === 'All students' && String(r.year) === String(year)) : null;
+      const stateV = stRow ? num(stRow.proficient_pct) : null;
+      const W = Math.max(280, el.clientWidth), H = W < 480 ? 300 : 340;
+      const m = { t: 16, r: 24, b: 44, l: 62 };
+      svg.attr('width', W).attr('height', H).attr('viewBox', `0 0 ${W} ${H}`)
+        .attr('role', 'img').attr('aria-label', `Scatter plot of Grade 3 reading proficiency against the share of students eligible for free or reduced-price meals, one dot per Minnesota district, ${year}.`);
+      const x = d3.scaleLinear([0, 100], [m.l, W - m.r]);
+      const y = d3.scaleLinear([0, 100], [H - m.b, m.t]);
+      svg.append('g').selectAll('line').data([0, 25, 50, 75, 100]).join('line')
+        .attr('x1', m.l).attr('x2', W - m.r).attr('y1', (v) => y(v)).attr('y2', (v) => y(v)).style('stroke', 'var(--cds-chart-grid)');
+      svg.append('g').attr('class', 'epc-axis').attr('transform', `translate(${m.l},0)`)
+        .call(d3.axisLeft(y).tickValues([0, 25, 50, 75, 100]).tickSize(0).tickPadding(8).tickFormat((v) => v + '%'))
+        .call((a) => a.select('.domain').remove());
+      svg.append('g').attr('class', 'epc-axis').attr('transform', `translate(0,${H - m.b})`)
+        .call(d3.axisBottom(x).tickValues([0, 25, 50, 75, 100]).tickFormat((v) => v + '%').tickSize(0).tickPadding(8))
+        .call((a) => a.select('.domain').style('stroke', 'var(--cds-chart-axis)'));
+      svg.append('text').attr('class', 'epc-lbl-muted').attr('x', (m.l + W - m.r) / 2).attr('y', H - 6).attr('text-anchor', 'middle').text('Tested students eligible for free or reduced-price meals');
+      svg.append('text').attr('class', 'epc-lbl-muted').attr('transform', `translate(12,${(m.t + H - m.b) / 2}) rotate(-90)`).attr('text-anchor', 'middle').text('Met the standard');
+      if (stateV != null) {
+        svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(stateV)).attr('y2', y(stateV))
+          .style('stroke', 'var(--color-fg)').style('stroke-dasharray', '4 4').style('opacity', 0.6);
+        svg.append('text').attr('class', 'epc-lbl-muted').attr('x', W - m.r).attr('y', y(stateV) - 6).attr('text-anchor', 'end').text(`Minnesota ${pctFmt(stateV)}`);
+      }
+      svg.append('g').selectAll('circle').data(pts.filter((p) => !p.hl)).join('circle')
+        .attr('cx', (p) => x(p.x)).attr('cy', (p) => y(p.y)).attr('r', 2.5)
+        .style('fill', 'var(--cds-chart-muted)').style('opacity', 0.45);
+      const placed = [];
+      const hl = pts.filter((p) => p.hl).sort((a, b) => (a.name === c ? -1 : 0) - (b.name === c ? -1 : 0));
+      hl.forEach((p) => {
+        const px = x(p.x), py = y(p.y), isSel = p.name === c;
+        const g = svg.append('g');
+        g.append('circle').attr('cx', px).attr('cy', py).attr('r', isSel ? 7 : 5)
+          .style('fill', isSel ? dash.colors[0] : 'var(--color-panel)')
+          .style('stroke', isSel ? dash.colors[0] : 'var(--color-fg)').style('stroke-width', 1.5);
+        const w = p.name.length * 6.6 + 4, h = 14;
+        const cands = [[px + 10, py + 4, 'start'], [px - 10, py + 4, 'end'], [px, py - 12, 'middle'], [px, py + 20, 'middle']];
+        let pick = cands[0];
+        for (const cand of cands) {
+          const [lx, ly, anchor] = cand;
+          const x0 = anchor === 'start' ? lx : anchor === 'end' ? lx - w : lx - w / 2;
+          const box = { x0, x1: x0 + w, y0: ly - h + 2, y1: ly + 2 };
+          if (box.x0 >= 0 && box.x1 <= W && !placed.some((b) => !(box.x1 < b.x0 || box.x0 > b.x1 || box.y1 < b.y0 || box.y0 > b.y1))) { pick = cand; placed.push(box); break; }
+        }
+        g.append('text').attr('class', 'epc-lbl').attr('x', pick[0]).attr('y', pick[1]).attr('text-anchor', pick[2])
+          .style('font-weight', isSel ? 600 : 400).text(p.name);
+      });
+      const vor = d3.Delaunay.from(pts, (p) => x(p.x), (p) => y(p.y));
+      svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent')
+        .on('pointermove', (ev) => {
+          const [sx, sy] = d3.pointer(ev);
+          const i = vor.find(sx, sy);
+          const p = pts.at(i);
+          if (!p || Math.hypot(x(p.x) - sx, y(p.y) - sy) > 24) { tip.style.opacity = 0; return; }
+          const [mx, my] = d3.pointer(ev, el);
+          showTip(el, tip, mx, my, [[p.name, false], [`Met the standard: ${pctFmt(p.y)} (${p.tested} tested)`, false], [`Free/reduced-price meals: ${p.x.toFixed(1)}%`, true]]);
+        })
+        .on('pointerleave', () => { tip.style.opacity = 0; });
+    }
+  });
+})();
+</script>
+</body>
+</html>
